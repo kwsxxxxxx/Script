@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         独角鲸云快捷导航
 // @namespace    https://github.com/kwsxxxxxx/Script
-// @version      2.1.0
-// @description  为独角鲸云部署页与实例管理页添加右侧快捷导航：区块跳转、滚动高亮、收起记忆、母鸡收藏（长按开关切换收藏列表）、测速延迟显示在地区按钮下方并记住自定义测速代码，导航底部显示本机到站点的延迟
+// @version      2.2.0
+// @description  为独角鲸云部署页与实例管理页添加右侧快捷导航：区块跳转、滚动高亮、收起记忆、母鸡收藏（长按开关切换收藏列表）、测速延迟显示在地区按钮下方并记住自定义测速代码
 // @author       kwsxxxxxx
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=fuckip.me
 // @license      MIT
@@ -27,26 +27,54 @@
 
   const PAGES = {
     deploy: [
-      { short: '地区', titles: ['选择地区', 'Select Region'] },
-      { short: '母鸡', titles: ['选择母鸡', 'Select Host', 'Select Machine'] },
-      { short: '实例', titles: ['选择配置', 'Select Plan'] },
-      { short: '配置', titles: ['实例配置', '配置实例', 'Instance Configuration', 'Configuration'] },
-      { short: '订单', titles: ['订单摘要', 'Order Summary'] },
+      { short: '地区', icon: 'globe', titles: ['选择地区', 'Select Region'] },
+      { short: '母鸡', icon: 'server', titles: ['选择母鸡', 'Select Host', 'Select Machine'] },
+      { short: '实例', icon: 'box', titles: ['选择配置', 'Select Plan'] },
+      { short: '配置', icon: 'sliders', titles: ['实例配置', '配置实例', 'Instance Configuration', 'Configuration'] },
+      { short: '订单', icon: 'receipt', titles: ['订单摘要', 'Order Summary'] },
     ],
     instance: [
-      { short: '概览', titles: [], overview: true },
-      { short: '详情', titles: ['实例详情', 'Instance Details'] },
-      { short: '端口', titles: ['端口转发', 'Port Forwarding'] },
-      { short: '操作', titles: ['操作', 'Actions', 'Operations'] },
-      { short: '流量', titles: ['网络流量', 'Network Traffic'] },
+      { short: '概览', icon: 'eye', titles: [], overview: true },
+      { short: '详情', icon: 'doc', titles: ['实例详情', 'Instance Details'] },
+      { short: '端口', icon: 'swap', titles: ['端口转发', 'Port Forwarding'] },
+      { short: '操作', icon: 'power', titles: ['操作', 'Actions', 'Operations'] },
+      { short: '流量', icon: 'chart', titles: ['网络流量', 'Network Traffic'] },
     ],
   };
+
+  const ICON_PATHS = {
+    globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z',
+    server: 'M4 4h16v6H4zM4 14h16v6H4zM7 7h.01M7 17h.01',
+    box: 'M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3ZM4 7.5l8 4.5 8-4.5M12 12v9',
+    sliders: 'M5 7h6M15 7h4M5 12h2M11 12h8M5 17h10M19 17h0M13 4.5v5M9 9.5v5M17 14.5v5',
+    receipt: 'M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21V3ZM9 8h6M9 12h6',
+    eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+    doc: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5',
+    swap: 'M4 7h13M13.5 3.5 17 7l-3.5 3.5M20 17H7M10.5 13.5 7 17l3.5 3.5',
+    power: 'M12 3v8M6.8 6.2a8 8 0 1 0 10.4 0',
+    chart: 'M4 4v16h16M8 16v-5M12 16V8M16 16v-8',
+  };
+
+  function makeIcon(name) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', ICON_PATHS[name] || '');
+    svg.append(path);
+    return svg;
+  }
 
   GM_addStyle(`
     #${NAV_ID} {
       --kws-bg: #ffffff; --kws-fg: #334155; --kws-line: #cbd5e1; --kws-on: #1d4ed8;
       position: fixed; right: 0; top: 50%; transform: translateY(-50%);
-      z-index: 9999; width: 46px; padding: 4px 2px;
+      z-index: 9999; width: 64px; padding: 4px 2px;
       display: flex; flex-direction: column; gap: 2px;
       background: var(--kws-bg); color: var(--kws-fg);
       border: 1px solid var(--kws-line); border-right: 0;
@@ -70,6 +98,10 @@
     #${NAV_ID} button:hover:not(:disabled) { background: rgba(125,125,125,.14); }
     #${NAV_ID} button:disabled { opacity: .35; cursor: not-allowed; }
     #${NAV_ID} button.kws-current { color: var(--kws-on); }
+    #${NAV_ID} .kws-step {
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    #${NAV_ID} .kws-step svg { width: 15px; height: 15px; flex: none; pointer-events: none; }
     #${NAV_ID} .kws-list {
       display: flex; flex-direction: column; gap: 2px;
       max-height: 60vh; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
@@ -99,11 +131,6 @@
       min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
       font: 800 10px/16px system-ui, sans-serif; text-align: center;
     }
-    #${NAV_ID} .kws-local {
-      border-top: 1px solid var(--kws-line); border-radius: 0;
-      padding: 6px 0; font-size: 11px; font-weight: 700; white-space: nowrap;
-    }
-    #${NAV_ID}.kws-folded .kws-local, #${NAV_ID}.kws-favview .kws-local { display: none; }
     #${NAV_ID} .kws-toggle { flex: 1 1 auto; color: var(--kws-on); padding: 7px 0; border-radius: 0; }
     #${NAV_ID}.kws-favview .kws-toggle { flex: 0 0 44px; }
     [data-kws-anchor] { scroll-margin-top: 84px; }
@@ -192,14 +219,8 @@
   toggle.type = 'button';
   toggle.className = 'kws-toggle';
 
-  const localBtn = document.createElement('button');
-  localBtn.type = 'button';
-  localBtn.className = 'kws-local';
-  localBtn.textContent = '本机 --';
-  localBtn.title = '本机浏览器到独角鲸云站点的往返延迟，点击立即重测';
-
   foot.append(favInfo, toggle);
-  nav.append(list, localBtn, foot);
+  nav.append(list, foot);
   document.body.append(nav);
 
   /* ---------- 母鸡收藏 ---------- */
@@ -577,38 +598,6 @@
     });
   }
 
-  /* ---------- 本机延迟 ---------- */
-
-  // 连测三次取最小值，尽量贴近真实往返时间；请求走同源小文件，不带缓存。
-  let localMeasuring = false;
-  let localMeasuredAt = 0;
-  async function measureLocal(force) {
-    if (localMeasuring || nav.hidden || document.hidden) return;
-    if (!force && Date.now() - localMeasuredAt < 10000) return;
-    localMeasuring = true;
-    localMeasuredAt = Date.now();
-    const samples = [];
-    for (let i = 0; i < 3; i += 1) {
-      const started = performance.now();
-      try {
-        await fetch(`${location.origin}/favicon.ico?kws=${Date.now()}-${i}`, {
-          method: 'GET', cache: 'no-store', credentials: 'same-origin',
-        });
-        samples.push(performance.now() - started);
-      } catch (_) { /* 单次失败不影响其余样本 */ }
-    }
-    localMeasuring = false;
-    if (!samples.length) {
-      localBtn.textContent = '本机 --';
-      return;
-    }
-    const best = Math.round(Math.min(...samples));
-    localBtn.textContent = `本机 ${best}ms`;
-    localBtn.style.color = best < 80 ? '#16a34a' : best < 200 ? '#d97706' : '#dc2626';
-  }
-  localBtn.addEventListener('click', () => measureLocal(true));
-  setInterval(measureLocal, 15000);
-
   /* ---------- 导航主体 ---------- */
 
   function detectPage() {
@@ -640,7 +629,10 @@
     buttons = sections.map((section, index) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = section.short;
+      btn.className = 'kws-step';
+      const label = document.createElement('span');
+      label.textContent = section.short;
+      btn.append(makeIcon(section.icon), label);
       btn.title = section.titles[0] || section.short;
       btn.addEventListener('click', () => {
         const target = anchors[index] && anchors[index].isConnected
@@ -759,7 +751,6 @@
     }
     paint();
     trackScroll();
-    if (!nav.hidden) measureLocal();
   }
 
   let refreshTimer = null;
