@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         YouTube 视频流位置显示
 // @namespace    https://github.com/kwsxxxxxx/Script
-// @version      1.1.3
-// @description  在 YouTube 视频右上角显示当前 googlevideo 视频流主机，以及 Google 按代理出口 IP 分配的缓存位置（IATA 机场代码），带显示/隐藏按钮
+// @version      1.2.0
+// @description  在 YouTube 视频右上角显示当前 googlevideo 视频流主机，以及 Google 按代理出口 IP 分配的缓存位置（国家·城市），带显示/隐藏按钮
 // @author       大肥鱼
 // @icon         https://www.youtube.com/favicon.ico
 // @icon64       https://www.google.com/s2/favicons?sz=64&domain=youtube.com
@@ -33,15 +33,15 @@
     PHL: '费城', BWI: '巴尔的摩', DCA: '华盛顿', CLT: '夏洛特', RDU: '罗利',
     MCO: '奥兰多', TPA: '坦帕', JAX: '杰克逊维尔', IND: '印第安纳波利斯', CMH: '哥伦布',
     ABQ: '阿尔伯克基', TUS: '图森', ELP: '埃尔帕索', OKC: '俄克拉何马城', BOI: '博伊西',
-    RNO: '里诺', SMF: '萨克拉门托', OAK: '奥克兰（美）', SNA: '橙县', ANC: '安克雷奇',
+    RNO: '里诺', SMF: '萨克拉门托', OAK: '奥克兰', SNA: '橙县', ANC: '安克雷奇',
     HNL: '檀香山', OGG: '茂宜岛',
     YYZ: '多伦多', YVR: '温哥华', YUL: '蒙特利尔', YYC: '卡尔加里', YEG: '埃德蒙顿',
     YOW: '渥太华', YWG: '温尼伯', YHZ: '哈利法克斯',
     MEX: '墨西哥城', GDL: '瓜达拉哈拉', MTY: '蒙特雷', BOG: '波哥大', LIM: '利马',
-    UIO: '基多', PTY: '巴拿马城', SJO: '圣何塞（哥斯达黎加）', GUA: '危地马拉城',
+    UIO: '基多', PTY: '巴拿马城', SJO: '圣何塞', GUA: '危地马拉城',
     SDQ: '圣多明各', SJU: '圣胡安', GRU: '圣保罗', GIG: '里约热内卢', BSB: '巴西利亚',
     SSA: '萨尔瓦多', FOR: '福塔莱萨', REC: '累西腓', POA: '阿雷格里港', CWB: '库里蒂巴',
-    SCL: '圣地亚哥（智利）', EZE: '布宜诺斯艾利斯', MVD: '蒙得维的亚', ASU: '亚松森',
+    SCL: '圣地亚哥', EZE: '布宜诺斯艾利斯', MVD: '蒙得维的亚', ASU: '亚松森',
     HKG: '香港', SIN: '新加坡', NRT: '东京', HND: '东京', KIX: '大阪',
     NGO: '名古屋', FUK: '福冈', CTS: '札幌', OKA: '冲绳',
     TPE: '台北', KHH: '高雄', ICN: '首尔', PUS: '釜山', CJU: '济州',
@@ -81,6 +81,61 @@
     LAD: '罗安达', MPM: '马普托', HRE: '哈拉雷', LUN: '卢萨卡',
     JNB: '约翰内斯堡', CPT: '开普敦', DUR: '德班', WDH: '温得和克',
     MRU: '毛里求斯', TNR: '塔那那利佛'
+  };
+
+  // IATA 代码 -> 国家/地区，显示为「国家·城市」
+  const COUNTRIES = {
+    LAX: '美国', SJC: '美国', SFO: '美国', SEA: '美国', PDX: '美国',
+    SLC: '美国', PHX: '美国', DEN: '美国', DFW: '美国', IAH: '美国',
+    ORD: '美国', ATL: '美国', MIA: '美国', IAD: '美国', JFK: '美国',
+    EWR: '美国', BOS: '美国', SAN: '美国', LAS: '美国', AUS: '美国',
+    SAT: '美国', MSY: '美国', BNA: '美国', MEM: '美国', STL: '美国',
+    MCI: '美国', MSP: '美国', DTW: '美国', CLE: '美国', PIT: '美国',
+    PHL: '美国', BWI: '美国', DCA: '美国', CLT: '美国', RDU: '美国',
+    MCO: '美国', TPA: '美国', JAX: '美国', IND: '美国', CMH: '美国',
+    ABQ: '美国', TUS: '美国', ELP: '美国', OKC: '美国', BOI: '美国',
+    RNO: '美国', SMF: '美国', OAK: '美国', SNA: '美国', ANC: '美国',
+    HNL: '美国', OGG: '美国', YYZ: '加拿大', YVR: '加拿大', YUL: '加拿大',
+    YYC: '加拿大', YEG: '加拿大', YOW: '加拿大', YWG: '加拿大', YHZ: '加拿大',
+    MEX: '墨西哥', GDL: '墨西哥', MTY: '墨西哥', BOG: '哥伦比亚', LIM: '秘鲁',
+    UIO: '厄瓜多尔', PTY: '巴拿马', SJO: '哥斯达黎加', GUA: '危地马拉', SDQ: '多米尼加',
+    SJU: '波多黎各', GRU: '巴西', GIG: '巴西', BSB: '巴西', SSA: '巴西',
+    FOR: '巴西', REC: '巴西', POA: '巴西', CWB: '巴西', SCL: '智利',
+    EZE: '阿根廷', MVD: '乌拉圭', ASU: '巴拉圭', HKG: '中国香港', SIN: '新加坡',
+    NRT: '日本', HND: '日本', KIX: '日本', NGO: '日本', FUK: '日本',
+    CTS: '日本', OKA: '日本', TPE: '中国台湾', KHH: '中国台湾', ICN: '韩国',
+    PUS: '韩国', CJU: '韩国', BKK: '泰国', CNX: '泰国', HKT: '泰国',
+    KUL: '马来西亚', PEN: '马来西亚', CGK: '印度尼西亚', SUB: '印度尼西亚', DPS: '印度尼西亚',
+    MNL: '菲律宾', CEB: '菲律宾', HAN: '越南', SGN: '越南', DAC: '孟加拉国',
+    KTM: '尼泊尔', CMB: '斯里兰卡', DEL: '印度', BOM: '印度', MAA: '印度',
+    BLR: '印度', HYD: '印度', AMD: '印度', PNQ: '印度', CCU: '印度',
+    COK: '印度', KHI: '巴基斯坦', LHE: '巴基斯坦', ISB: '巴基斯坦', SYD: '澳大利亚',
+    MEL: '澳大利亚', BNE: '澳大利亚', PER: '澳大利亚', ADL: '澳大利亚', CBR: '澳大利亚',
+    HBA: '澳大利亚', AKL: '新西兰', WLG: '新西兰', CHC: '新西兰', NAN: '斐济',
+    GUM: '关岛', LHR: '英国', MAN: '英国', EDI: '英国', GLA: '英国',
+    BHX: '英国', BRS: '英国', BFS: '英国', DUB: '爱尔兰', CDG: '法国',
+    ORY: '法国', LIL: '法国', MRS: '法国', TLS: '法国', NCE: '法国',
+    LYS: '法国', BOD: '法国', NTE: '法国', SXB: '法国', FRA: '德国',
+    MUC: '德国', BER: '德国', HAM: '德国', DUS: '德国', CGN: '德国',
+    STR: '德国', NUE: '德国', LEJ: '德国', HAJ: '德国', AMS: '荷兰',
+    RTM: '荷兰', EIN: '荷兰', BRU: '比利时', LUX: '卢森堡', ZRH: '瑞士',
+    GVA: '瑞士', BSL: '瑞士', VIE: '奥地利', MAD: '西班牙', BCN: '西班牙',
+    VLC: '西班牙', SVQ: '西班牙', AGP: '西班牙', PMI: '西班牙', LIS: '葡萄牙',
+    OPO: '葡萄牙', MXP: '意大利', FCO: '意大利', VCE: '意大利', NAP: '意大利',
+    ARN: '瑞典', GOT: '瑞典', CPH: '丹麦', OSL: '挪威', BGO: '挪威',
+    HEL: '芬兰', KEF: '冰岛', WAW: '波兰', KRK: '波兰', PRG: '捷克',
+    BUD: '匈牙利', BTS: '斯洛伐克', OTP: '罗马尼亚', SOF: '保加利亚', ATH: '希腊',
+    SKG: '希腊', BEG: '塞尔维亚', ZAG: '克罗地亚', LJU: '斯洛文尼亚', RIX: '拉脱维亚',
+    TLL: '爱沙尼亚', VNO: '立陶宛', KBP: '乌克兰', MSQ: '白俄罗斯', IST: '土耳其',
+    AYT: '土耳其', ADB: '土耳其', DXB: '阿联酋', AUH: '阿联酋', SHJ: '阿联酋',
+    DOH: '卡塔尔', MCT: '阿曼', BAH: '巴林', KWI: '科威特', RUH: '沙特阿拉伯',
+    JED: '沙特阿拉伯', DMM: '沙特阿拉伯', TLV: '以色列', AMM: '约旦', BEY: '黎巴嫩',
+    LCA: '塞浦路斯', MLA: '马耳他', CAI: '埃及', TUN: '突尼斯', ALG: '阿尔及利亚',
+    CMN: '摩洛哥', RAK: '摩洛哥', LOS: '尼日利亚', ACC: '加纳', ABJ: '科特迪瓦',
+    DSS: '塞内加尔', ADD: '埃塞俄比亚', NBO: '肯尼亚', DAR: '坦桑尼亚', EBB: '乌干达',
+    KGL: '卢旺达', LAD: '安哥拉', MPM: '莫桑比克', HRE: '津巴布韦', LUN: '赞比亚',
+    JNB: '南非', CPT: '南非', DUR: '南非', WDH: '纳米比亚', MRU: '毛里求斯',
+    TNR: '马达加斯加'
   };
 
   const STORE_KEY = 'yt-stream-location-visible';
@@ -201,7 +256,9 @@
       code = node.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
     }
     const city = CITIES[code];
-    return (city ? city + ' (' + code + ')' : code) + ' · 节点 ' + node;
+    const country = COUNTRIES[code];
+    const place = city ? (country ? country + '·' + city : city) : '';
+    return (place ? place + ' (' + code + ')' : code) + ' · 节点 ' + node;
   }
 
   function fetchMapping() {
