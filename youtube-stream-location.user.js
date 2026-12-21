@@ -1,9 +1,11 @@
 // ==UserScript==
 // @name         YouTube 视频流位置显示
 // @namespace    https://github.com/kwsxxxxxx/Script
-// @version      1.1.1
+// @version      1.1.2
 // @description  在 YouTube 视频右上角显示当前 googlevideo 视频流主机，以及 Google 按代理出口 IP 分配的缓存位置（IATA 机场代码），带显示/隐藏按钮
 // @author       大肥鱼
+// @icon         https://www.youtube.com/favicon.ico
+// @icon64       https://www.google.com/s2/favicons?sz=64&domain=youtube.com
 // @license      MIT
 // @homepageURL  https://github.com/kwsxxxxxx/Script
 // @supportURL   https://github.com/kwsxxxxxx/Script/issues
