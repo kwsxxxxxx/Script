@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         独角鲸云快捷导航
 // @namespace    https://github.com/kwsxxxxxx/Script
-// @version      2.0.0
-// @description  为独角鲸云部署页与实例管理页添加右侧快捷导航：区块跳转、滚动高亮、收起记忆、母鸡收藏（长按开关切换收藏列表）、测速延迟显示在地区按钮下方并记住自定义测速代码
+// @version      2.1.0
+// @description  为独角鲸云部署页与实例管理页添加右侧快捷导航：区块跳转、滚动高亮、收起记忆、母鸡收藏（长按开关切换收藏列表）、测速延迟显示在地区按钮下方并记住自定义测速代码，导航底部显示本机到站点的延迟
 // @author       kwsxxxxxx
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=fuckip.me
 // @license      MIT
@@ -99,6 +99,11 @@
       min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
       font: 800 10px/16px system-ui, sans-serif; text-align: center;
     }
+    #${NAV_ID} .kws-local {
+      border-top: 1px solid var(--kws-line); border-radius: 0;
+      padding: 6px 0; font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    #${NAV_ID}.kws-folded .kws-local, #${NAV_ID}.kws-favview .kws-local { display: none; }
     #${NAV_ID} .kws-toggle { flex: 1 1 auto; color: var(--kws-on); padding: 7px 0; border-radius: 0; }
     #${NAV_ID}.kws-favview .kws-toggle { flex: 0 0 44px; }
     [data-kws-anchor] { scroll-margin-top: 84px; }
@@ -187,8 +192,14 @@
   toggle.type = 'button';
   toggle.className = 'kws-toggle';
 
+  const localBtn = document.createElement('button');
+  localBtn.type = 'button';
+  localBtn.className = 'kws-local';
+  localBtn.textContent = '本机 --';
+  localBtn.title = '本机浏览器到独角鲸云站点的往返延迟，点击立即重测';
+
   foot.append(favInfo, toggle);
-  nav.append(list, foot);
+  nav.append(list, localBtn, foot);
   document.body.append(nav);
 
   /* ---------- 母鸡收藏 ---------- */
@@ -566,6 +577,38 @@
     });
   }
 
+  /* ---------- 本机延迟 ---------- */
+
+  // 连测三次取最小值，尽量贴近真实往返时间；请求走同源小文件，不带缓存。
+  let localMeasuring = false;
+  let localMeasuredAt = 0;
+  async function measureLocal(force) {
+    if (localMeasuring || nav.hidden || document.hidden) return;
+    if (!force && Date.now() - localMeasuredAt < 10000) return;
+    localMeasuring = true;
+    localMeasuredAt = Date.now();
+    const samples = [];
+    for (let i = 0; i < 3; i += 1) {
+      const started = performance.now();
+      try {
+        await fetch(`${location.origin}/favicon.ico?kws=${Date.now()}-${i}`, {
+          method: 'GET', cache: 'no-store', credentials: 'same-origin',
+        });
+        samples.push(performance.now() - started);
+      } catch (_) { /* 单次失败不影响其余样本 */ }
+    }
+    localMeasuring = false;
+    if (!samples.length) {
+      localBtn.textContent = '本机 --';
+      return;
+    }
+    const best = Math.round(Math.min(...samples));
+    localBtn.textContent = `本机 ${best}ms`;
+    localBtn.style.color = best < 80 ? '#16a34a' : best < 200 ? '#d97706' : '#dc2626';
+  }
+  localBtn.addEventListener('click', () => measureLocal(true));
+  setInterval(measureLocal, 15000);
+
   /* ---------- 导航主体 ---------- */
 
   function detectPage() {
@@ -716,6 +759,7 @@
     }
     paint();
     trackScroll();
+    if (!nav.hidden) measureLocal();
   }
 
   let refreshTimer = null;
