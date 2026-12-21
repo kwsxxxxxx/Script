@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         独角鲸云快捷导航
 // @namespace    https://github.com/kwsxxxxxx/Script
-// @version      2.2.0
+// @version      2.2.1
 // @description  为独角鲸云部署页与实例管理页添加右侧快捷导航：区块跳转、滚动高亮、收起记忆、母鸡收藏（长按开关切换收藏列表）、测速延迟显示在地区按钮下方并记住自定义测速代码
 // @author       kwsxxxxxx
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=fuckip.me
@@ -326,7 +326,7 @@
         const again = findCard(entry.label);
         if (again) {
           again.setAttribute('data-kws-anchor', '');
-          again.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          glideTo(again, 'center');
         }
       }, 150);
       return;
@@ -598,6 +598,50 @@
     });
   }
 
+  /* ---------- 滚动动画 ---------- */
+
+  // 自己控制动画: 时长按距离算但封顶, 快起慢停;
+  // 浏览器自带的 smooth 距离越远越慢, 长列表里又慢又顿。
+  let scrollAnim = 0;
+  function glideTo(target, block) {
+    const main = target.closest('main');
+    const scroller = main && main.scrollHeight > main.clientHeight + 4
+      ? main : document.scrollingElement;
+    if (!scroller) return;
+    const isRoot = scroller === document.scrollingElement;
+    const viewH = isRoot ? window.innerHeight : scroller.clientHeight;
+    const rect = target.getBoundingClientRect();
+    const baseTop = isRoot ? 0 : scroller.getBoundingClientRect().top;
+    const offset = block === 'center'
+      ? Math.max(0, (viewH - rect.height) / 2)
+      : 84;
+    const from = scroller.scrollTop;
+    const to = Math.max(0, Math.min(
+      from + rect.top - baseTop - offset,
+      scroller.scrollHeight - viewH,
+    ));
+    const distance = to - from;
+    if (Math.abs(distance) < 2) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      scroller.scrollTop = to;
+      return;
+    }
+    const duration = Math.min(480, Math.max(240, Math.abs(distance) * 0.22));
+    cancelAnimationFrame(scrollAnim);
+    const started = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - started) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      scroller.scrollTop = from + distance * eased;
+      if (t < 1) scrollAnim = requestAnimationFrame(step);
+    };
+    scrollAnim = requestAnimationFrame(step);
+  }
+  // 用户自己滚轮/触摸时立刻停掉动画, 不跟手抢。
+  const stopGlide = () => cancelAnimationFrame(scrollAnim);
+  window.addEventListener('wheel', stopGlide, { passive: true });
+  window.addEventListener('touchmove', stopGlide, { passive: true });
+
   /* ---------- 导航主体 ---------- */
 
   function detectPage() {
@@ -639,7 +683,7 @@
           ? anchors[index] : locate(section);
         if (!target) { refresh(); return; }
         target.setAttribute('data-kws-anchor', '');
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        glideTo(target, 'start');
         markCurrent(index);
       });
       list.append(btn);
