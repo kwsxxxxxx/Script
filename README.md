@@ -1,29 +1,14 @@
 # Script
 
-油猴（Tampermonkey）脚本合集。
+油猴（Tampermonkey）脚本合集。每个脚本一个文件夹，互不干扰。
 
 ## 脚本列表
 
-### YouTube 视频流位置显示
+| 脚本 | 说明 | 安装 |
+| --- | --- | --- |
+| [YouTube 视频流位置显示](youtube-stream-location/) | 在 YouTube 视频右上角显示当前 googlevideo 视频流主机，以及 Google 按代理出口 IP 分配的缓存位置（中文城市名），带显示/隐藏按钮 | [一键安装](https://raw.githubusercontent.com/kwsxxxxxx/Script/main/youtube-stream-location/youtube-stream-location.user.js) |
 
-在 YouTube 视频右上角显示当前播放的视频流信息：
-
-- **视频流主机**：当前实际在用的 `rrX---sn-xxxx.googlevideo.com` 主机名，从页面真实请求中抓取；
-- **缓存位置**：Google 按你的出口 IP（挂代理时即代理出口）分配的视频缓存节点所在城市，通过 Google 官方诊断接口 `redirector.googlevideo.com/report_mapping` 查询，并把节点名中的 IATA 机场代码翻译为中文城市名；
-- **显示/隐藏按钮**：面板可一键收起，状态会被记住；挂在播放器内部，全屏时也能看到；
-- 点击面板可手动刷新缓存位置，切换视频时自动重新查询。
-
-适合用来确认：挂代理看 YouTube 时，视频流到底是从哪个地区的 Google 缓存出的，是否与代理出口位置匹配。
-
-**安装**：先安装 [Tampermonkey](https://www.tampermonkey.net/) 扩展，然后打开下面的原始文件链接，Tampermonkey 会自动弹出安装确认：
-
-https://raw.githubusercontent.com/kwsxxxxxx/Script/main/youtube-stream-location.user.js
-
-**说明**：
-
-- 缓存位置是 Google 按出口 IP 分配的节点，与当前视频流主机一般一致，但负载调度时可能差一档；
-- 如果显示「查询失败」，请检查代理规则是否覆盖 `googlevideo.com`；
-- 脚本只请求 Google 的诊断接口，不收集、不上传任何数据。
+安装前请先装好 [Tampermonkey](https://www.tampermonkey.net/) 扩展，点「一键安装」后在弹出的页面确认即可，脚本支持自动更新。
 
 ## License
 

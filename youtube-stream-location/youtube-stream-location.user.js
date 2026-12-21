@@ -1,0 +1,234 @@
+// ==UserScript==
+// @name         YouTube 视频流位置显示
+// @namespace    https://github.com/kwsxxxxxx/Script
+// @version      1.1.3
+// @description  在 YouTube 视频右上角显示当前 googlevideo 视频流主机，以及 Google 按代理出口 IP 分配的缓存位置（IATA 机场代码），带显示/隐藏按钮
+// @author       大肥鱼
+// @icon         https://www.youtube.com/favicon.ico
+// @icon64       https://www.google.com/s2/favicons?sz=64&domain=youtube.com
+// @license      MIT
+// @homepageURL  https://github.com/kwsxxxxxx/Script/tree/main/youtube-stream-location
+// @supportURL   https://github.com/kwsxxxxxx/Script/issues
+// @downloadURL  https://raw.githubusercontent.com/kwsxxxxxx/Script/main/youtube-stream-location/youtube-stream-location.user.js
+// @updateURL    https://raw.githubusercontent.com/kwsxxxxxx/Script/main/youtube-stream-location/youtube-stream-location.user.js
+// @match        https://www.youtube.com/*
+// @match        https://m.youtube.com/*
+// @match        https://music.youtube.com/*
+// @grant        GM_xmlhttpRequest
+// @connect      redirector.googlevideo.com
+// @run-at       document-idle
+// ==/UserScript==
+
+(function () {
+  'use strict';
+
+  // 常见 Google 缓存位置的 IATA 代码 -> 城市。查不到时只显示代码本身。
+  const CITIES = {
+    LAX: '洛杉矶', SJC: '圣何塞', SFO: '旧金山', SEA: '西雅图', PDX: '波特兰',
+    SLC: '盐湖城', PHX: '凤凰城', DEN: '丹佛', DFW: '达拉斯', IAH: '休斯顿',
+    ORD: '芝加哥', ATL: '亚特兰大', MIA: '迈阿密', IAD: '华盛顿', JFK: '纽约',
+    EWR: '纽瓦克', BOS: '波士顿', SAN: '圣地亚哥', LAS: '拉斯维加斯', AUS: '奥斯汀',
+    SAT: '圣安东尼奥', MSY: '新奥尔良', BNA: '纳什维尔', MEM: '孟菲斯', STL: '圣路易斯',
+    MCI: '堪萨斯城', MSP: '明尼阿波利斯', DTW: '底特律', CLE: '克利夫兰', PIT: '匹兹堡',
+    PHL: '费城', BWI: '巴尔的摩', DCA: '华盛顿', CLT: '夏洛特', RDU: '罗利',
+    MCO: '奥兰多', TPA: '坦帕', JAX: '杰克逊维尔', IND: '印第安纳波利斯', CMH: '哥伦布',
+    ABQ: '阿尔伯克基', TUS: '图森', ELP: '埃尔帕索', OKC: '俄克拉何马城', BOI: '博伊西',
+    RNO: '里诺', SMF: '萨克拉门托', OAK: '奥克兰（美）', SNA: '橙县', ANC: '安克雷奇',
+    HNL: '檀香山', OGG: '茂宜岛',
+    YYZ: '多伦多', YVR: '温哥华', YUL: '蒙特利尔', YYC: '卡尔加里', YEG: '埃德蒙顿',
+    YOW: '渥太华', YWG: '温尼伯', YHZ: '哈利法克斯',
+    MEX: '墨西哥城', GDL: '瓜达拉哈拉', MTY: '蒙特雷', BOG: '波哥大', LIM: '利马',
+    UIO: '基多', PTY: '巴拿马城', SJO: '圣何塞（哥斯达黎加）', GUA: '危地马拉城',
+    SDQ: '圣多明各', SJU: '圣胡安', GRU: '圣保罗', GIG: '里约热内卢', BSB: '巴西利亚',
+    SSA: '萨尔瓦多', FOR: '福塔莱萨', REC: '累西腓', POA: '阿雷格里港', CWB: '库里蒂巴',
+    SCL: '圣地亚哥（智利）', EZE: '布宜诺斯艾利斯', MVD: '蒙得维的亚', ASU: '亚松森',
+    HKG: '香港', SIN: '新加坡', NRT: '东京', HND: '东京', KIX: '大阪',
+    NGO: '名古屋', FUK: '福冈', CTS: '札幌', OKA: '冲绳',
+    TPE: '台北', KHH: '高雄', ICN: '首尔', PUS: '釜山', CJU: '济州',
+    BKK: '曼谷', CNX: '清迈', HKT: '普吉', KUL: '吉隆坡', PEN: '槟城',
+    CGK: '雅加达', SUB: '泗水', DPS: '巴厘岛', MNL: '马尼拉', CEB: '宿务',
+    HAN: '河内', SGN: '胡志明市', DAC: '达卡', KTM: '加德满都', CMB: '科伦坡',
+    DEL: '德里', BOM: '孟买', MAA: '金奈', BLR: '班加罗尔', HYD: '海得拉巴',
+    AMD: '艾哈迈达巴德', PNQ: '浦那', CCU: '加尔各答', COK: '科钦',
+    KHI: '卡拉奇', LHE: '拉合尔', ISB: '伊斯兰堡',
+    SYD: '悉尼', MEL: '墨尔本', BNE: '布里斯班', PER: '珀斯', ADL: '阿德莱德',
+    CBR: '堪培拉', HBA: '霍巴特', AKL: '奥克兰', WLG: '惠灵顿', CHC: '基督城',
+    NAN: '楠迪', GUM: '关岛',
+    LHR: '伦敦', MAN: '曼彻斯特', EDI: '爱丁堡', GLA: '格拉斯哥', BHX: '伯明翰',
+    BRS: '布里斯托', BFS: '贝尔法斯特', DUB: '都柏林',
+    CDG: '巴黎', ORY: '巴黎', LIL: '里尔', MRS: '马赛', TLS: '图卢兹',
+    NCE: '尼斯', LYS: '里昂', BOD: '波尔多', NTE: '南特', SXB: '斯特拉斯堡',
+    FRA: '法兰克福', MUC: '慕尼黑', BER: '柏林', HAM: '汉堡', DUS: '杜塞尔多夫',
+    CGN: '科隆', STR: '斯图加特', NUE: '纽伦堡', LEJ: '莱比锡', HAJ: '汉诺威',
+    AMS: '阿姆斯特丹', RTM: '鹿特丹', EIN: '埃因霍温', BRU: '布鲁塞尔', LUX: '卢森堡',
+    ZRH: '苏黎世', GVA: '日内瓦', BSL: '巴塞尔', VIE: '维也纳',
+    MAD: '马德里', BCN: '巴塞罗那', VLC: '瓦伦西亚', SVQ: '塞维利亚', AGP: '马拉加',
+    PMI: '马略卡', LIS: '里斯本', OPO: '波尔图',
+    MXP: '米兰', FCO: '罗马', VCE: '威尼斯', NAP: '那不勒斯',
+    ARN: '斯德哥尔摩', GOT: '哥德堡', CPH: '哥本哈根', OSL: '奥斯陆', BGO: '卑尔根',
+    HEL: '赫尔辛基', KEF: '雷克雅未克',
+    WAW: '华沙', KRK: '克拉科夫', PRG: '布拉格', BUD: '布达佩斯', BTS: '布拉迪斯拉发',
+    OTP: '布加勒斯特', SOF: '索非亚', ATH: '雅典', SKG: '塞萨洛尼基',
+    BEG: '贝尔格莱德', ZAG: '萨格勒布', LJU: '卢布尔雅那',
+    RIX: '里加', TLL: '塔林', VNO: '维尔纽斯', KBP: '基辅', MSQ: '明斯克',
+    IST: '伊斯坦布尔', AYT: '安塔利亚', ADB: '伊兹密尔',
+    DXB: '迪拜', AUH: '阿布扎比', SHJ: '沙迦', DOH: '多哈', MCT: '马斯喀特',
+    BAH: '巴林', KWI: '科威特城', RUH: '利雅得', JED: '吉达', DMM: '达曼',
+    TLV: '特拉维夫', AMM: '安曼', BEY: '贝鲁特', LCA: '拉纳卡', MLA: '马耳他',
+    CAI: '开罗', TUN: '突尼斯', ALG: '阿尔及尔', CMN: '卡萨布兰卡', RAK: '马拉喀什',
+    LOS: '拉各斯', ACC: '阿克拉', ABJ: '阿比让', DSS: '达喀尔', ADD: '亚的斯亚贝巴',
+    NBO: '内罗毕', DAR: '达累斯萨拉姆', EBB: '恩德培', KGL: '基加利',
+    LAD: '罗安达', MPM: '马普托', HRE: '哈拉雷', LUN: '卢萨卡',
+    JNB: '约翰内斯堡', CPT: '开普敦', DUR: '德班', WDH: '温得和克',
+    MRU: '毛里求斯', TNR: '塔那那利佛'
+  };
+
+  const STORE_KEY = 'yt-stream-location-visible';
+  let streamHost = '';
+  let mappingText = '查询中…';
+  let visible = true;
+  try { visible = localStorage.getItem(STORE_KEY) !== '0'; } catch (e) { /* 忽略 */ }
+
+  let wrap = null;   // 挂在播放器右上角的容器
+  let panel = null;  // 信息面板
+  let toggleBtn = null;
+
+  function findPlayer() {
+    return document.querySelector('#movie_player') ||
+           document.querySelector('.html5-video-player');
+  }
+
+  function ensureUI() {
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'yt-stream-location-wrap';
+      wrap.style.cssText = [
+        'position:absolute', 'top:12px', 'right:12px', 'z-index:9999',
+        'display:flex', 'flex-direction:column', 'align-items:flex-end', 'gap:6px',
+        'font:12px/1.6 monospace'
+      ].join(';');
+
+      toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.style.cssText = [
+        'background:rgba(0,0,0,.65)', 'color:#fff', 'border:1px solid rgba(255,255,255,.35)',
+        'border-radius:999px', 'padding:2px 10px', 'cursor:pointer',
+        'font:12px/1.6 monospace'
+      ].join(';');
+      toggleBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        visible = !visible;
+        try { localStorage.setItem(STORE_KEY, visible ? '1' : '0'); } catch (e) { /* 忽略 */ }
+        render();
+      });
+
+      panel = document.createElement('div');
+      panel.id = 'yt-stream-location-box';
+      panel.style.cssText = [
+        'background:rgba(0,0,0,.78)', 'color:#fff',
+        'padding:8px 10px', 'border-radius:8px', 'max-width:70vw',
+        'word-break:break-all', 'cursor:pointer', 'user-select:text',
+        'white-space:pre-line', 'text-align:left'
+      ].join(';');
+      panel.title = '点击刷新缓存位置';
+      panel.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        fetchMapping();
+        render();
+      });
+
+      wrap.appendChild(toggleBtn);
+      wrap.appendChild(panel);
+    }
+
+    // 挂到播放器内部右上角, 这样全屏时也能看到; 还没有播放器时先挂 body 右上角
+    const player = findPlayer();
+    const host = player || document.body;
+    if (host && wrap.parentElement !== host) {
+      if (player && getComputedStyle(player).position === 'static') {
+        player.style.position = 'relative';
+      }
+      host.appendChild(wrap);
+    }
+    wrap.style.position = player ? 'absolute' : 'fixed';
+    return wrap;
+  }
+
+  function render() {
+    if (!document.body) return;
+    ensureUI();
+    toggleBtn.textContent = visible ? '隐藏' : '显示流位置';
+    panel.style.display = visible ? 'block' : 'none';
+    panel.textContent =
+      '视频流: ' + (streamHost || '等待播放…') + '\n' +
+      '缓存位置: ' + mappingText;
+  }
+
+  // 从页面实际发出的请求里抓当前视频流主机名
+  function scanPerformance() {
+    try {
+      const entries = performance.getEntriesByType('resource');
+      for (let i = entries.length - 1; i >= 0; i--) {
+        const name = entries[i].name || '';
+        if (name.includes('.googlevideo.com/videoplayback')) {
+          const host = new URL(name).hostname;
+          if (host !== streamHost) { streamHost = host; render(); }
+          return;
+        }
+      }
+    } catch (e) { /* 忽略 */ }
+  }
+
+  if (window.PerformanceObserver) {
+    try {
+      new PerformanceObserver(scanPerformance).observe({ type: 'resource', buffered: true });
+    } catch (e) { /* 忽略 */ }
+  }
+
+  // Google 官方诊断接口: 返回出口 IP => 分配的缓存节点, 节点名里带 IATA 代码
+  function parseMapping(text) {
+    const line = (text || '').trim().split('\n')[0] || '';
+    const m = line.match(/=>\s*([A-Za-z0-9_-]+)/);
+    if (!m) return line || '无结果';
+    const node = m[1];
+    let code = '';
+    if (node.includes('-')) {
+      // 形如 ispname-lax1 / wideband-mel6
+      code = node.split('-').pop().replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
+    } else {
+      // 形如 syd15s07 / hkg07s50
+      code = node.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
+    }
+    const city = CITIES[code];
+    return (city ? city + ' (' + code + ')' : code) + ' · 节点 ' + node;
+  }
+
+  function fetchMapping() {
+    GM_xmlhttpRequest({
+      method: 'GET',
+      url: 'https://redirector.googlevideo.com/report_mapping?di=no',
+      timeout: 10000,
+      onload: (res) => { mappingText = parseMapping(res.responseText); render(); },
+      onerror: () => { mappingText = '查询失败（检查代理规则是否覆盖 googlevideo.com）'; render(); },
+      ontimeout: () => { mappingText = '查询超时'; render(); }
+    });
+  }
+
+  function init() {
+    render();
+    scanPerformance();
+    fetchMapping();
+  }
+
+  // YouTube 是单页应用, 切视频时重新查询并重新挂载到新播放器
+  document.addEventListener('yt-navigate-finish', () => {
+    streamHost = '';
+    try { performance.clearResourceTimings(); } catch (e) { /* 忽略 */ }
+    init();
+  });
+
+  // 播放器可能晚于脚本出现, 定期确认挂载位置
+  setInterval(() => { ensureUI(); scanPerformance(); }, 3000);
+  init();
+})();
