@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube 视频流位置显示
 // @namespace    https://github.com/kwsxxxxxx/Script
-// @version      1.3.2
+// @version      1.3.3
 // @description  在 YouTube 视频右上角显示当前 googlevideo 视频流主机、Google 按代理出口 IP 分配的缓存位置（国家·城市）和当前码率，带显示/隐藏按钮
 // @author       大肥鱼
 // @icon         https://www.youtube.com/favicon.ico
@@ -253,7 +253,7 @@
     if (!v && !a) {
       // SABR 播放时请求里没有 itag, 退回用播放器画质 + 实际分辨率估算
       if (videoHeight > 0) {
-        const table = [[4320, 25], [2160, 14], [1440, 6], [1080, 2.5], [720, 1.5], [480, 0.8], [360, 0.4], [240, 0.2], [0, 0.1]];
+        const table = [[4320, '20–30'], [2160, '10–20'], [1440, '5–9'], [1080, '1.5–4'], [720, '1–2.5'], [480, '0.5–1.2'], [360, '0.3–0.7'], [240, '0.15–0.4'], [0, '0.05–0.2']];
         const hit = table.find(([h]) => videoHeight >= h);
         const label = qualityLabel || (videoHeight + 'p');
         return label + ' 约 ' + hit[1] + ' Mbps（+音频约 0.16）' + liveSpeedText();
