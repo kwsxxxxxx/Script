@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube 视频流位置显示
 // @namespace    https://github.com/kwsxxxxxx/Script
-// @version      1.4.0
+// @version      1.4.1
 // @description  在 YouTube 视频右上角显示当前 googlevideo 视频流主机、Google 按代理出口 IP 分配的缓存位置（国家·城市）和实时下载速度，带显示/隐藏按钮
 // @author       大肥鱼
 // @icon         https://www.youtube.com/favicon.ico
@@ -227,19 +227,28 @@
       '下载速度: ' + liveSpeedText();
   }
 
-  // 实时下载速度: 最近 6 秒 googlevideo 请求的传输量
+  // 实时下载速度: 累计传输量差分, 10 秒滑动平均。
+  // 不能按请求完成时刻把整段字节记进窗口, SABR 长请求会造成虚高尖峰。
+  const speedSamples = []; // [时刻ms, 累计字节]
+  const seenEntries = new Set();
+  let totalBytes = 0;
   function liveSpeedText() {
     try {
       const now = performance.now();
-      let bytes = 0;
       performance.getEntriesByType('resource').forEach((e) => {
-        if ((e.name || '').includes('.googlevideo.com/videoplayback') &&
-            e.responseEnd > now - 6000 && e.transferSize > 0) {
-          bytes += e.transferSize;
+        if (!(e.name || '').includes('.googlevideo.com/videoplayback')) return;
+        const key = e.startTime + '|' + e.name;
+        if (!seenEntries.has(key) && e.transferSize > 0) {
+          seenEntries.add(key);
+          totalBytes += e.transferSize;
         }
       });
-      if (!bytes) return '等待播放…';
-      return (bytes * 8 / 6 / 1e6).toFixed(1) + ' Mbps';
+      speedSamples.push([now, totalBytes]);
+      while (speedSamples.length > 2 && speedSamples[0][0] < now - 10000) speedSamples.shift();
+      const [t0, b0] = speedSamples[0];
+      const dt = (now - t0) / 1000;
+      if (dt < 2 || totalBytes <= b0) return '等待播放…';
+      return ((totalBytes - b0) * 8 / dt / 1e6).toFixed(1) + ' Mbps';
     } catch (e) { return '等待播放…'; }
   }
 
