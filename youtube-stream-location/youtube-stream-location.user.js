@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube 视频流位置显示
 // @namespace    https://github.com/kwsxxxxxx/Script
-// @version      1.3.1
+// @version      1.3.2
 // @description  在 YouTube 视频右上角显示当前 googlevideo 视频流主机、Google 按代理出口 IP 分配的缓存位置（国家·城市）和当前码率，带显示/隐藏按钮
 // @author       大肥鱼
 // @icon         https://www.youtube.com/favicon.ico
@@ -256,7 +256,7 @@
         const table = [[4320, 25], [2160, 14], [1440, 6], [1080, 2.5], [720, 1.5], [480, 0.8], [360, 0.4], [240, 0.2], [0, 0.1]];
         const hit = table.find(([h]) => videoHeight >= h);
         const label = qualityLabel || (videoHeight + 'p');
-        return label + ' 约 ' + hit[1] + ' Mbps（+音频约 0.16）';
+        return label + ' 约 ' + hit[1] + ' Mbps（+音频约 0.16）' + liveSpeedText();
       }
       return '等待播放…';
     }
@@ -265,19 +265,49 @@
     if (v) { text += v[0] + ' 约 ' + v[1] + ' Mbps'; total += v[1]; }
     if (a) { text += (text ? ' + ' : '') + '音频 ' + a[0] + ' 约 ' + Math.round(a[1] * 1000) + ' kbps'; total += a[1]; }
     if (v && a) text += '（合计约 ' + total.toFixed(2).replace(/0$/, '') + ' Mbps）';
-    return text;
+    return text + liveSpeedText();
   }
 
   function updateQuality() {
     try {
       const doc = (typeof unsafeWindow !== 'undefined' ? unsafeWindow : window).document;
       const player = doc.querySelector('#movie_player');
-      if (player && typeof player.getPlaybackQualityLabel === 'function') {
-        qualityLabel = player.getPlaybackQualityLabel() || qualityLabel;
+      let height = 0;
+      if (player) {
+        if (typeof player.getPlaybackQuality === 'function') {
+          const q = String(player.getPlaybackQuality() || '');
+          const map = { highres: 2160, hd2160: 2160, hd1440: 1440, hd1080: 1080, hd720: 720, large: 480, medium: 360, small: 240, tiny: 144 };
+          if (map[q]) height = map[q];
+        }
+        if (typeof player.getPlaybackQualityLabel === 'function') {
+          const label = player.getPlaybackQualityLabel() || '';
+          if (label) qualityLabel = label;
+          const m = label.match(/(\d{3,4})p/);
+          if (m) height = Math.max(height, parseInt(m[1], 10));
+        }
       }
-      const video = doc.querySelector('#movie_player video, .html5-video-player video, video');
-      if (video && video.videoHeight) videoHeight = video.videoHeight;
+      // 主视频元素取分辨率最大的那个, 避开预览/小窗的 360p 元素
+      doc.querySelectorAll('video').forEach((v) => {
+        if (v.videoHeight) height = Math.max(height, v.videoHeight);
+      });
+      if (height) videoHeight = height;
     } catch (e) { /* 忽略 */ }
+  }
+
+  // 实时下载速度: 最近 6 秒 googlevideo 请求的传输量
+  function liveSpeedText() {
+    try {
+      const now = performance.now();
+      let bytes = 0;
+      performance.getEntriesByType('resource').forEach((e) => {
+        if ((e.name || '').includes('.googlevideo.com/videoplayback') &&
+            e.responseEnd > now - 6000 && e.transferSize > 0) {
+          bytes += e.transferSize;
+        }
+      });
+      if (!bytes) return '';
+      return ' · 实时下载 ' + (bytes * 8 / 6 / 1e6).toFixed(1) + ' Mbps';
+    } catch (e) { return ''; }
   }
 
   // 从页面实际发出的请求里抓当前视频流主机名
@@ -374,6 +404,6 @@
   });
 
   // 播放器可能晚于脚本出现, 定期确认挂载位置
-  setInterval(() => { ensureUI(); scanPerformance(); updateQuality(); render(); }, 2000);
+  setInterval(() => { ensureUI(); scanPerformance(); updateQuality(); render(); }, 1000);
   init();
 })();
