@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube 视频流位置显示
 // @namespace    https://github.com/kwsxxxxxx/Script
-// @version      1.3.0
+// @version      1.3.1
 // @description  在 YouTube 视频右上角显示当前 googlevideo 视频流主机、Google 按代理出口 IP 分配的缓存位置（国家·城市）和当前码率，带显示/隐藏按钮
 // @author       大肥鱼
 // @icon         https://www.youtube.com/favicon.ico
@@ -15,6 +15,7 @@
 // @match        https://m.youtube.com/*
 // @match        https://music.youtube.com/*
 // @grant        GM_xmlhttpRequest
+// @grant        unsafeWindow
 // @connect      redirector.googlevideo.com
 // @run-at       document-idle
 // ==/UserScript==
@@ -163,6 +164,8 @@
   let streamHost = '';
   let videoItag = '';
   let audioItag = '';
+  let qualityLabel = '';
+  let videoHeight = 0;
   let mappingText = '查询中…';
   let visible = true;
   try { visible = localStorage.getItem(STORE_KEY) !== '0'; } catch (e) { /* 忽略 */ }
@@ -247,13 +250,34 @@
   function bitrateText() {
     const v = VIDEO_ITAGS[videoItag];
     const a = AUDIO_ITAGS[audioItag];
-    if (!v && !a) return '等待播放…';
+    if (!v && !a) {
+      // SABR 播放时请求里没有 itag, 退回用播放器画质 + 实际分辨率估算
+      if (videoHeight > 0) {
+        const table = [[4320, 25], [2160, 14], [1440, 6], [1080, 2.5], [720, 1.5], [480, 0.8], [360, 0.4], [240, 0.2], [0, 0.1]];
+        const hit = table.find(([h]) => videoHeight >= h);
+        const label = qualityLabel || (videoHeight + 'p');
+        return label + ' 约 ' + hit[1] + ' Mbps（+音频约 0.16）';
+      }
+      return '等待播放…';
+    }
     let text = '';
     let total = 0;
     if (v) { text += v[0] + ' 约 ' + v[1] + ' Mbps'; total += v[1]; }
     if (a) { text += (text ? ' + ' : '') + '音频 ' + a[0] + ' 约 ' + Math.round(a[1] * 1000) + ' kbps'; total += a[1]; }
     if (v && a) text += '（合计约 ' + total.toFixed(2).replace(/0$/, '') + ' Mbps）';
     return text;
+  }
+
+  function updateQuality() {
+    try {
+      const doc = (typeof unsafeWindow !== 'undefined' ? unsafeWindow : window).document;
+      const player = doc.querySelector('#movie_player');
+      if (player && typeof player.getPlaybackQualityLabel === 'function') {
+        qualityLabel = player.getPlaybackQualityLabel() || qualityLabel;
+      }
+      const video = doc.querySelector('#movie_player video, .html5-video-player video, video');
+      if (video && video.videoHeight) videoHeight = video.videoHeight;
+    } catch (e) { /* 忽略 */ }
   }
 
   // 从页面实际发出的请求里抓当前视频流主机名
@@ -332,6 +356,7 @@
   }
 
   function init() {
+    updateQuality();
     render();
     scanPerformance();
     fetchMapping();
@@ -342,11 +367,13 @@
     streamHost = '';
     videoItag = '';
     audioItag = '';
+    qualityLabel = '';
+    videoHeight = 0;
     try { performance.clearResourceTimings(); } catch (e) { /* 忽略 */ }
     init();
   });
 
   // 播放器可能晚于脚本出现, 定期确认挂载位置
-  setInterval(() => { ensureUI(); scanPerformance(); }, 3000);
+  setInterval(() => { ensureUI(); scanPerformance(); updateQuality(); render(); }, 2000);
   init();
 })();
