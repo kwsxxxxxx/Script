@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         YouTube 视频流位置显示
 // @namespace    https://github.com/kwsxxxxxx/Script
-// @version      1.2.0
-// @description  在 YouTube 视频右上角显示当前 googlevideo 视频流主机，以及 Google 按代理出口 IP 分配的缓存位置（国家·城市），带显示/隐藏按钮
+// @version      1.3.0
+// @description  在 YouTube 视频右上角显示当前 googlevideo 视频流主机、Google 按代理出口 IP 分配的缓存位置（国家·城市）和当前码率，带显示/隐藏按钮
 // @author       大肥鱼
 // @icon         https://www.youtube.com/favicon.ico
 // @icon64       https://www.google.com/s2/favicons?sz=64&domain=youtube.com
@@ -138,8 +138,31 @@
     TNR: '马达加斯加'
   };
 
+
+  // itag -> [画质/编码, 约码率 Mbps]。码率为该档位的典型值, 实际随视频内容浮动。
+  const VIDEO_ITAGS = {
+    160: ['144p AVC', 0.1], 133: ['240p AVC', 0.3], 134: ['360p AVC', 0.6],
+    135: ['480p AVC', 1.1], 136: ['720p AVC', 2.2], 137: ['1080p AVC', 4.5],
+    264: ['1440p AVC', 9], 266: ['2160p AVC', 18],
+    278: ['144p VP9', 0.1], 242: ['240p VP9', 0.2], 243: ['360p VP9', 0.4],
+    244: ['480p VP9', 0.8], 247: ['720p VP9', 1.5], 248: ['1080p VP9', 2.5],
+    271: ['1440p VP9', 6], 313: ['2160p VP9', 14], 272: ['4320p VP9', 25],
+    308: ['1440p60 VP9', 9], 315: ['2160p60 VP9', 20],
+    394: ['144p AV1', 0.1], 395: ['240p AV1', 0.2], 396: ['360p AV1', 0.4],
+    397: ['480p AV1', 0.7], 398: ['720p AV1', 1.2], 399: ['1080p AV1', 2],
+    400: ['1440p AV1', 5], 401: ['2160p AV1', 12], 571: ['4320p AV1', 20],
+    18: ['360p AVC', 0.5], 22: ['720p AVC', 2], 37: ['1080p AVC', 3.5],
+    59: ['480p AVC', 1.5], 78: ['480p AVC', 1.5]
+  };
+  const AUDIO_ITAGS = {
+    139: ['AAC', 0.05], 140: ['AAC', 0.13], 141: ['AAC', 0.26],
+    249: ['Opus', 0.05], 250: ['Opus', 0.07], 251: ['Opus', 0.16], 256: ['AAC', 0.19], 258: ['AAC', 0.38]
+  };
+
   const STORE_KEY = 'yt-stream-location-visible';
   let streamHost = '';
+  let videoItag = '';
+  let audioItag = '';
   let mappingText = '查询中…';
   let visible = true;
   try { visible = localStorage.getItem(STORE_KEY) !== '0'; } catch (e) { /* 忽略 */ }
@@ -217,21 +240,57 @@
     panel.style.display = visible ? 'block' : 'none';
     panel.textContent =
       '视频流: ' + (streamHost || '等待播放…') + '\n' +
-      '缓存位置: ' + mappingText;
+      '缓存位置: ' + mappingText + '\n' +
+      '码率: ' + bitrateText();
+  }
+
+  function bitrateText() {
+    const v = VIDEO_ITAGS[videoItag];
+    const a = AUDIO_ITAGS[audioItag];
+    if (!v && !a) return '等待播放…';
+    let text = '';
+    let total = 0;
+    if (v) { text += v[0] + ' 约 ' + v[1] + ' Mbps'; total += v[1]; }
+    if (a) { text += (text ? ' + ' : '') + '音频 ' + a[0] + ' 约 ' + Math.round(a[1] * 1000) + ' kbps'; total += a[1]; }
+    if (v && a) text += '（合计约 ' + total.toFixed(2).replace(/0$/, '') + ' Mbps）';
+    return text;
   }
 
   // 从页面实际发出的请求里抓当前视频流主机名
   function scanPerformance() {
     try {
       const entries = performance.getEntriesByType('resource');
+      let changed = false;
       for (let i = entries.length - 1; i >= 0; i--) {
         const name = entries[i].name || '';
-        if (name.includes('.googlevideo.com/videoplayback')) {
-          const host = new URL(name).hostname;
-          if (host !== streamHost) { streamHost = host; render(); }
-          return;
+        if (!name.includes('.googlevideo.com/videoplayback')) continue;
+        const url = new URL(name);
+        if (!streamHost || url.hostname !== streamHost) {
+          if (url.hostname !== streamHost) { streamHost = url.hostname; changed = true; }
+        }
+        const itag = url.searchParams.get('itag') || '';
+        const mime = url.searchParams.get('mime') || '';
+        if (VIDEO_ITAGS[itag] || mime.startsWith('video/')) {
+          if (itag && itag !== videoItag) { videoItag = itag; changed = true; }
+          break;
+        }
+        if ((AUDIO_ITAGS[itag] || mime.startsWith('audio/')) && itag && itag !== audioItag && !audioItag) {
+          audioItag = itag; changed = true;
         }
       }
+      // 音频 itag 单独再扫一遍最新的一条
+      for (let i = entries.length - 1; i >= 0; i--) {
+        const name = entries[i].name || '';
+        if (!name.includes('.googlevideo.com/videoplayback')) continue;
+        const url = new URL(name);
+        const itag = url.searchParams.get('itag') || '';
+        const mime = url.searchParams.get('mime') || '';
+        if (AUDIO_ITAGS[itag] || mime.startsWith('audio/')) {
+          if (itag && itag !== audioItag) { audioItag = itag; changed = true; }
+          break;
+        }
+      }
+      if (changed) render();
     } catch (e) { /* 忽略 */ }
   }
 
@@ -281,6 +340,8 @@
   // YouTube 是单页应用, 切视频时重新查询并重新挂载到新播放器
   document.addEventListener('yt-navigate-finish', () => {
     streamHost = '';
+    videoItag = '';
+    audioItag = '';
     try { performance.clearResourceTimings(); } catch (e) { /* 忽略 */ }
     init();
   });
