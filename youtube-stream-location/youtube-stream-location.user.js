@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube 视频流位置显示
 // @namespace    https://github.com/kwsxxxxxx/Script
-// @version      1.4.1
+// @version      1.4.2
 // @description  在 YouTube 视频右上角显示当前 googlevideo 视频流主机、Google 按代理出口 IP 分配的缓存位置（国家·城市）和实时下载速度，带显示/隐藏按钮
 // @author       大肥鱼
 // @icon         https://www.youtube.com/favicon.ico
@@ -227,28 +227,39 @@
       '下载速度: ' + liveSpeedText();
   }
 
-  // 实时下载速度: 累计传输量差分, 10 秒滑动平均。
-  // 不能按请求完成时刻把整段字节记进窗口, SABR 长请求会造成虚高尖峰。
-  const speedSamples = []; // [时刻ms, 累计字节]
+  // 实时下载速度: 把每个已完成请求的总字节按它实际传输时长
+  // [responseStart, responseEnd] 均匀摊开, 再算最近 10 秒窗口内的平均速率。
+  // 资源计时条目要等请求完成才出现, 若在完成那一刻整段入账, SABR 长请求
+  // 仍会冲出超过宽带上限的尖峰 (1.4.1 的 10 秒滑动平均只是把尖峰抹平)。
   const seenEntries = new Set();
-  let totalBytes = 0;
+  let segments = []; // {start, end, bytes}, 时刻为 performance 时间轴 ms
+  let firstSegmentStart = Infinity;
   function liveSpeedText() {
     try {
       const now = performance.now();
       performance.getEntriesByType('resource').forEach((e) => {
         if (!(e.name || '').includes('.googlevideo.com/videoplayback')) return;
-        const key = e.startTime + '|' + e.name;
-        if (!seenEntries.has(key) && e.transferSize > 0) {
-          seenEntries.add(key);
-          totalBytes += e.transferSize;
-        }
+        const key = e.startTime + '|' + e.responseEnd + '|' + e.name;
+        if (seenEntries.has(key) || !(e.transferSize > 0)) return;
+        const start = e.responseStart > 0 ? e.responseStart : e.startTime;
+        const end = e.responseEnd;
+        if (!(end > start)) return;
+        seenEntries.add(key);
+        segments.push({ start: start, end: end, bytes: e.transferSize });
+        if (start < firstSegmentStart) firstSegmentStart = start;
       });
-      speedSamples.push([now, totalBytes]);
-      while (speedSamples.length > 2 && speedSamples[0][0] < now - 10000) speedSamples.shift();
-      const [t0, b0] = speedSamples[0];
-      const dt = (now - t0) / 1000;
-      if (dt < 2 || totalBytes <= b0) return '等待播放…';
-      return ((totalBytes - b0) * 8 / dt / 1e6).toFixed(1) + ' Mbps';
+      const windowStart = now - 10000;
+      segments = segments.filter((s) => s.end > windowStart);
+      if (!segments.length) return '等待播放…';
+      let windowBytes = 0;
+      segments.forEach((s) => {
+        const overlap = Math.min(s.end, now) - Math.max(s.start, windowStart);
+        if (overlap > 0) windowBytes += s.bytes * overlap / (s.end - s.start);
+      });
+      // 刚开始播放不足 10 秒时, 分母按实际已播时长算, 避免把速度算低
+      const spanMs = Math.min(10000, now - Math.max(windowStart, firstSegmentStart));
+      if (spanMs < 2000 || windowBytes <= 0) return '等待播放…';
+      return (windowBytes * 8 / (spanMs / 1000) / 1e6).toFixed(1) + ' Mbps';
     } catch (e) { return '等待播放…'; }
   }
 
